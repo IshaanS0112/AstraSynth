@@ -85,16 +85,16 @@ def main() -> int:
         start = {"x": 2, "y": 2}
         goal = {"x": cols - 3, "y": rows - 3}
 
-        common = dict(
-            hazard_grid=hazard_grid,
-            elevation_grid=elevation_grid,
-            start=start,
-            goal=goal,
-            rover=ROVER,
-            meters_per_cell=meters_per_cell,
-            slope_coefficient=settings.energy_slope_coefficient,
-            max_hazard=settings.lethal_hazard_threshold,
-        )
+        common = {
+            "hazard_grid": hazard_grid,
+            "elevation_grid": elevation_grid,
+            "start": start,
+            "goal": goal,
+            "rover": ROVER,
+            "meters_per_cell": meters_per_cell,
+            "slope_coefficient": settings.energy_slope_coefficient,
+            "max_hazard": settings.lethal_hazard_threshold,
+        }
 
         # `common` is bound as a default argument rather than captured: the
         # lambdas happen to be called within this iteration, so late binding is
