@@ -8,7 +8,7 @@ craters) so the whole system can be exercised offline, in CI, and in tests.
 
 This is a *substitute for the data*, not a substitute for the algorithms - the
 CV pipeline that runs on this output is the same code that runs on a real USGS
-tile. See ``scripts/download_usgs_terrain.py`` for the real thing.
+tile. See ``scripts/prepare_usgs_terrain.py`` for the real thing.
 
 Usage::
 
@@ -26,7 +26,9 @@ import numpy as np
 try:
     import cv2
 except ImportError as exc:  # pragma: no cover
-    raise SystemExit("opencv-python-headless is required: pip install opencv-python-headless") from exc
+    raise SystemExit(
+        "opencv-python-headless is required: pip install opencv-python-headless"
+    ) from exc
 
 
 def diamond_square(size: int, roughness: float, rng: np.random.Generator) -> np.ndarray:
@@ -102,15 +104,13 @@ def add_craters(
         result[inside] += bowl[inside]
 
         rim = (distance >= radius) & (distance < radius * 1.22)
-        rim_profile = depth * 0.55 * np.exp(-((distance - radius) / (radius * 0.1)) ** 2)
+        rim_profile = depth * 0.55 * np.exp(-(((distance - radius) / (radius * 0.1)) ** 2))
         result[rim] += rim_profile[rim]
 
     return result
 
 
-def add_rock_field(
-    heightfield: np.ndarray, count: int, rng: np.random.Generator
-) -> np.ndarray:
+def add_rock_field(heightfield: np.ndarray, count: int, rng: np.random.Generator) -> np.ndarray:
     """Small high-frequency bumps - the rock clusters a rover must route around."""
     size = heightfield.shape[0]
     result = heightfield.copy()

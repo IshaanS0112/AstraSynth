@@ -20,9 +20,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from app.config import Settings  # noqa: E402
-from app.services import hazard_mapper, report_generator, risk_engine, terrain_analyzer  # noqa: E402
-from app.services.path_planner import (  # noqa: E402
+from app.config import Settings
+from app.services import (
+    hazard_mapper,
+    report_generator,
+    risk_engine,
+    terrain_analyzer,
+)
+from app.services.path_planner import (
     PathNotFoundError,
     RoverSpec,
     plan_path,
@@ -56,13 +61,19 @@ def main() -> int:
     print(f"  size              {analysis.stats['image_size_px']}")
     print(f"  classification    {analysis.classification.value}")
     print(f"  rule fired        {analysis.stats['classification_evidence']['rule_fired']}")
-    print(f"  slope mean/max    {analysis.stats['slope']['mean_deg']} / "
-          f"{analysis.stats['slope']['max_deg']} deg")
+    print(
+        f"  slope mean/max    {analysis.stats['slope']['mean_deg']} / "
+        f"{analysis.stats['slope']['max_deg']} deg"
+    )
     print(f"  roughness mean    {analysis.stats['roughness']['mean']}")
-    print(f"  obstacles         {len(analysis.obstacles)} "
-          f"(density {analysis.stats['classification_evidence']['obstacle_density_per_mpx']}/Mpx)")
-    print(f"  hazard mean/max   {hazard.calculation_basis['aggregate']['mean_hazard']} / "
-          f"{hazard.calculation_basis['aggregate']['max_hazard']}")
+    print(
+        f"  obstacles         {len(analysis.obstacles)} "
+        f"(density {analysis.stats['classification_evidence']['obstacle_density_per_mpx']}/Mpx)"
+    )
+    print(
+        f"  hazard mean/max   {hazard.calculation_basis['aggregate']['mean_hazard']} / "
+        f"{hazard.calculation_basis['aggregate']['max_hazard']}"
+    )
     print(f"  hazard components {hazard.calculation_basis['component_means']}")
 
     # --- Stage 2: path planning ---
@@ -81,8 +92,14 @@ def main() -> int:
     print(f"\n=== PATH PLANNING ({args.rover}) ===")
     try:
         path = plan_path(
-            hazard_grid, elevation_grid, start, goal, rover,
-            meters_per_cell, scale, settings.energy_slope_coefficient,
+            hazard_grid,
+            elevation_grid,
+            start,
+            goal,
+            rover,
+            meters_per_cell,
+            scale,
+            settings.energy_slope_coefficient,
             settings.lethal_hazard_threshold,
         )
     except PathNotFoundError as exc:
@@ -92,33 +109,43 @@ def main() -> int:
     print(f"  grid              {hazard_grid.shape} @ {meters_per_cell:.2f} m/cell")
     print(f"  waypoints         {len(path.waypoints)}")
     print(f"  distance          {path.total_distance_m} m")
-    print(f"  energy            {path.total_energy_cost_kwh:.4f} kWh "
-          f"of {rover.battery_capacity_kwh} kWh")
+    print(
+        f"  energy            {path.total_energy_cost_kwh:.4f} kWh "
+        f"of {rover.battery_capacity_kwh} kWh"
+    )
     print(f"  nodes expanded    {path.metadata['nodes_expanded']}")
     print(f"  blocked by slope  {path.metadata['moves_blocked_by_slope_limit']} moves")
 
     if args.compare_dijkstra:
         dijkstra = plan_path_dijkstra(
-            hazard_grid, elevation_grid, start, goal, rover,
-            meters_per_cell, scale, settings.energy_slope_coefficient,
+            hazard_grid,
+            elevation_grid,
+            start,
+            goal,
+            rover,
+            meters_per_cell,
+            scale,
+            settings.energy_slope_coefficient,
             settings.lethal_hazard_threshold,
         )
         saved = 1 - path.metadata["nodes_expanded"] / dijkstra.metadata["nodes_expanded"]
         print("\n=== A* vs DIJKSTRA (same cost function) ===")
-        print(f"  A*        {path.metadata['nodes_expanded']:>7} nodes, "
-              f"cost {path.total_cost}")
-        print(f"  Dijkstra  {dijkstra.metadata['nodes_expanded']:>7} nodes, "
-              f"cost {dijkstra.total_cost}")
-        print(f"  A* expanded {saved:.1%} fewer nodes; "
-              f"costs equal: {abs(path.total_cost - dijkstra.total_cost) < 1e-6}")
+        print(f"  A*        {path.metadata['nodes_expanded']:>7} nodes, cost {path.total_cost}")
+        print(
+            f"  Dijkstra  {dijkstra.metadata['nodes_expanded']:>7} nodes, "
+            f"cost {dijkstra.total_cost}"
+        )
+        print(
+            f"  A* expanded {saved:.1%} fewer nodes; "
+            f"costs equal: {abs(path.total_cost - dijkstra.total_cost) < 1e-6}"
+        )
 
     # --- Stage 3: risk ---
     risk = risk_engine.assess_mission_risk(path, rover, settings)
     print("\n=== RISK ASSESSMENT ===")
     print(f"  risk score        {risk.risk_score} -> {risk.risk_tier.value}")
     print(f"  feasibility       {risk.feasibility.value}")
-    print(f"  energy margin     {risk.energy_margin_kwh} kWh "
-          f"({risk.energy_utilisation:.1%} used)")
+    print(f"  energy margin     {risk.energy_margin_kwh} kWh ({risk.energy_utilisation:.1%} used)")
     print(f"  path hazard       mean {risk.mean_path_hazard}, peak {risk.max_path_hazard}")
     print(f"  max slope         {risk.max_slope_encountered_deg} deg")
     print(f"  worst segments    {[s['segment_id'] for s in risk.high_hazard_segments]}")

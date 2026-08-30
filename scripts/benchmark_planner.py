@@ -25,20 +25,23 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
-from app.config import Settings  # noqa: E402
-from app.services import hazard_mapper, terrain_analyzer  # noqa: E402
-from app.services.path_planner import RoverSpec, plan_path, plan_path_dijkstra  # noqa: E402
+from app.config import Settings
+from app.services import hazard_mapper, terrain_analyzer
+from app.services.path_planner import RoverSpec, plan_path, plan_path_dijkstra
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from generate_terrain import generate  # noqa: E402
+from generate_terrain import generate
 
-ROVER = RoverSpec(battery_capacity_kwh=6.0, max_traversable_slope_deg=25.0, energy_per_meter_kwh=0.0030)
+ROVER = RoverSpec(
+    battery_capacity_kwh=6.0, max_traversable_slope_deg=25.0, energy_per_meter_kwh=0.0030
+)
 
 
 def build_grids(size: int, settings: Settings) -> tuple[np.ndarray, np.ndarray, float]:
     """Real hazard and elevation grids from the CV pipeline, not random noise."""
-    import cv2
     import tempfile
+
+    import cv2
 
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as handle:
         cv2.imwrite(handle.name, generate("crater_field", size, seed=42))
@@ -93,8 +96,12 @@ def main() -> int:
             max_hazard=settings.lethal_hazard_threshold,
         )
 
-        astar_ms, astar = timed(lambda: plan_path(**common), args.repeats)
-        dijkstra_ms, dijkstra = timed(lambda: plan_path_dijkstra(**common), args.repeats)
+        # `common` is bound as a default argument rather than captured: the
+        # lambdas happen to be called within this iteration, so late binding is
+        # harmless today, but that is a property of the caller rather than of
+        # these closures.
+        astar_ms, astar = timed(lambda c=common: plan_path(**c), args.repeats)
+        dijkstra_ms, dijkstra = timed(lambda c=common: plan_path_dijkstra(**c), args.repeats)
 
         saved = 1 - astar.metadata["nodes_expanded"] / dijkstra.metadata["nodes_expanded"]
         agree = abs(astar.total_cost - dijkstra.total_cost) < 1e-6
@@ -103,7 +110,7 @@ def main() -> int:
         print(
             f"{rows:>4}x{cols:<4} {astar.metadata['nodes_expanded']:>10} "
             f"{dijkstra.metadata['nodes_expanded']:>10} {saved:>6.1%} "
-            f"{astar_ms * 1000:>8.1f} {dijkstra_ms * 1000:>8.1f} {str(agree):>12}"
+            f"{astar_ms * 1000:>8.1f} {dijkstra_ms * 1000:>8.1f} {agree!s:>12}"
         )
 
     print(

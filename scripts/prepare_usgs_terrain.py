@@ -136,8 +136,12 @@ def to_uint8(elevation: np.ndarray) -> tuple[np.ndarray, dict]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", type=Path, required=True, help="Path to the downloaded global DEM GeoTIFF")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--source", type=Path, required=True, help="Path to the downloaded global DEM GeoTIFF"
+    )
     parser.add_argument("--lat", type=float, help="Centre latitude (planetocentric)")
     parser.add_argument("--lon", type=float, help="Centre longitude (positive east, -180..180)")
     parser.add_argument("--px", type=int, help="Centre column, if specifying pixels directly")
