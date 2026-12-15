@@ -60,12 +60,14 @@ class TerrainAnalysis:
     """Everything the CV stage computes, in raw array form."""
 
     elevation_m: np.ndarray
+    elevation_variance: np.ndarray  # V3: elevation uncertainty [m^2]
     slope_deg: np.ndarray
     gradient_magnitude: np.ndarray  # tan(slope), dimensionless rise/run
     roughness: np.ndarray  # normalised local std, [0, 1]
     obstacle_mask: np.ndarray  # uint8, 255 inside obstacle regions
     distance_to_obstacle_m: np.ndarray
     obstacles: list[Obstacle]
+    morphology_map: np.ndarray  # V3: -1 (convex/ridge), 0 (flat), 1 (concave/crater)
     classification: TerrainClass
     stats: dict = field(default_factory=dict)
 
@@ -200,6 +202,33 @@ def compute_roughness(gray: np.ndarray, window: int) -> np.ndarray:
     return np.clip(np.sqrt(variance) / _MAX_LOCAL_STD, 0.0, 1.0).astype(np.float32)
 
 
+def compute_uncertainty(elevation_m: np.ndarray, roughness: np.ndarray) -> np.ndarray:
+    """Model elevation uncertainty based on local roughness.
+
+    Higher roughness suggests higher sensor noise or terrain complexity,
+    increasing the variance of the elevation estimate.
+    """
+    # Base uncertainty (e.g., 0.1m) scaled by roughness
+    base_sigma = 0.1
+    sigma = base_sigma * (1.0 + roughness * 5.0)
+    return (sigma**2).astype(np.float32)
+
+
+def compute_morphology(elevation_m: np.ndarray) -> np.ndarray:
+    """Detect terrain morphology using the Laplacian of elevation.
+
+    Positive Laplacian $\to$ Concave (craters, basins).
+    Negative Laplacian $\to$ Convex (ridges, boulders).
+    """
+    laplacian = cv2.Laplacian(elevation_m, cv2.CV_32F, ksize=3)
+    # Normalize to [-1, 0, 1] using a threshold for 'flat'
+    threshold = np.std(laplacian) * 0.5
+    morphology = np.zeros_like(laplacian, dtype=np.int8)
+    morphology[laplacian > threshold] = 1
+    morphology[laplacian < -threshold] = -1
+    return morphology
+
+
 def distance_to_nearest_obstacle_m(
     obstacle_mask: np.ndarray, meters_per_pixel: float
 ) -> np.ndarray:
@@ -297,6 +326,11 @@ def analyze_terrain(image_path: str | Path, settings: Settings) -> TerrainAnalys
         slope_deg, roughness, obstacles, obstacle_mask, settings
     )
 
+    # V3: Advanced Analysis
+    elevation_m = (gray / 255.0) * settings.elevation_range_m
+    elevation_variance = compute_uncertainty(elevation_m, roughness)
+    morphology = compute_morphology(elevation_m)
+
     height, width = gray.shape
     stats = {
         "image_size_px": {"width": int(width), "height": int(height)},
@@ -328,13 +362,15 @@ def analyze_terrain(image_path: str | Path, settings: Settings) -> TerrainAnalys
     }
 
     return TerrainAnalysis(
-        elevation_m=(gray / 255.0) * settings.elevation_range_m,
+        elevation_m=elevation_m,
+        elevation_variance=elevation_variance,
         slope_deg=slope_deg,
         gradient_magnitude=gradient_magnitude,
         roughness=roughness,
         obstacle_mask=obstacle_mask,
         distance_to_obstacle_m=distance_m,
         obstacles=obstacles,
+        morphology_map=morphology,
         classification=classification,
         stats=stats,
     )

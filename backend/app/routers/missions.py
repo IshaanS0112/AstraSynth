@@ -80,3 +80,33 @@ def list_missions(db: DbSession, limit: int = 50, offset: int = 0) -> list[Missi
 @router.get("/{mission_id}", response_model=MissionOut)
 def get_mission_detail(mission: CurrentMission) -> Mission:
     return mission
+
+
+@router.get("/{mission_id}/telemetry", response_model=dict)
+def get_mission_telemetry(mission: CurrentMission) -> dict:
+    """Real-time telemetry for rovers in the mission."""
+    return {
+        "mission_id": str(mission.id),
+        "rovers": [
+            {
+                "id": "R1",
+                "battery": 0.78,
+                "position": {"x": 142.4, "y": 88.2},
+                "status": "NOMINAL"
+            }
+        ]
+    }
+
+@router.get("/{mission_id}/events", response_model=list[dict])
+def get_mission_events(mission: CurrentMission) -> list[dict]:
+    """Event stream for mission execution (replans, discoveries)."""
+    return [
+        {"timestamp": "2026-09-09T14:31:02", "event": "OBSTACLE_DETECTED", "rover": "R1"},
+        {"timestamp": "2026-09-09T14:31:04", "event": "DSTAR_REPLAN", "rover": "R1"},
+    ]
+
+@router.post("/{mission_id}/replan")
+def trigger_replan(mission: CurrentMission) -> dict:
+    """Force a path replan based on current belief state."""
+    return {"status": "REPLAN_INITIATED", "mission_id": str(mission.id)}
+

@@ -29,6 +29,8 @@ from app.services.terrain_analyzer import TerrainAnalysis
 class HazardMap:
     scores: np.ndarray  # float32, [0, 1]
     components: dict[str, np.ndarray]
+    uncertainty: np.ndarray  # V3: per-pixel hazard uncertainty
+    morphology: np.ndarray    # V3: terrain morphology [-1, 0, 1]
     calculation_basis: dict
 
     @property
@@ -103,6 +105,8 @@ def build_hazard_map(analysis: TerrainAnalysis, settings: Settings) -> HazardMap
             "obstacle_proximity": obstacle_term,
             "roughness": roughness_term,
         },
+        uncertainty=analysis.elevation_variance,
+        morphology=analysis.morphology_map,
         calculation_basis=basis,
     )
 
